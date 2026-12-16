@@ -4,8 +4,8 @@ Panel kerja untuk **karyawan dan pemilik** usaha fotokopi: mencatat pesanan, men
 mengelola antrean, memantau stok bahan, mengatur harga, dan melihat laporan penjualan.
 
 - **Tampilan:** HTML, CSS, dan JavaScript murni (tanpa framework) di folder `public/`.
-- **Server:** JavaScript (Node.js) di `server.js`, tanpa paket tambahan, jadi tidak perlu `npm install`.
-- **Database:** SQLite, tersimpan sebagai satu file `database/cetakkilat.db`.
+- **Server:** JavaScript (Node.js) di `server.js`; untuk deployment Vercel, API memakai Turso sebagai database persisten.
+- **Database:** SQLite lokal (`database/cetakkilat.db`) atau Turso untuk deployment Vercel.
 
 ---
 
@@ -50,7 +50,25 @@ daftar harga, dan stok bahan).
 
 Untuk menghentikan server, tekan `Ctrl + C` di jendela Command Prompt.
 
-## 3. Fitur dan hak akses
+## 3. Deployment ke Vercel
+
+SQLite lokal tidak dapat dipakai untuk menyimpan perubahan di Vercel karena filesystem function bersifat sementara.
+Deployment menggunakan database Turso:
+
+1. Buat database Turso dan token akses melalui dashboard Turso atau CLI.
+2. Di **Vercel → Project Settings → Environment Variables**, tambahkan:
+   - `TURSO_DATABASE_URL` — URL database Turso.
+   - `TURSO_AUTH_TOKEN` — token akses database (jangan masukkan ke Git).
+3. Redeploy project. Jika database Turso masih kosong, aplikasi membuat tabel dan data contoh saat pertama dijalankan.
+
+Jika perlu membawa data dari SQLite lokal, impor salinan `database/cetakkilat.db` ke database Turso sebelum deployment
+dan pastikan database tersebut memiliki skema aplikasi. Jangan gunakan database kosong bila data lama harus dipertahankan.
+Tanpa kedua environment variable tersebut, API Vercel menampilkan error konfigurasi secara eksplisit; server lokal tetap memakai SQLite.
+
+> **Keamanan:** login aplikasi tidak memakai password. Jika URL Vercel dapat diakses publik, siapa pun dapat masuk sebagai pemilik
+> dan mengubah data. Aktifkan Vercel Deployment Protection atau batasi akses sebelum memakai data usaha sungguhan.
+
+## 4. Fitur dan hak akses
 
 | Menu              | Karyawan          | Pemilik |
 |-------------------|-------------------|---------|
@@ -81,7 +99,7 @@ selalu sama dengan yang tersimpan di database:
 Saat pesanan disimpan, stok kertas berkurang sesuai jumlah lembar (bolak-balik = setengah halaman),
 serta mika atau ring spiral sesuai jumlah jilid.
 
-## 4. Struktur folder
+## 5. Struktur folder
 
 ```
 cetakkilat/
@@ -103,7 +121,7 @@ cetakkilat/
         └── pages/         Satu file per halaman
 ```
 
-## 5. Tabel database
+## 6. Tabel database
 
 | Tabel             | Isi |
 |-------------------|-----|
@@ -120,7 +138,7 @@ cetakkilat/
 Untuk melihat isi database secara langsung, buka `database/cetakkilat.db` dengan
 **DB Browser for SQLite** (<https://sqlitebrowser.org>) saat server tidak berjalan.
 
-## 6. Perintah lain
+## 7. Perintah lain
 
 - **Mengosongkan database dan mengisi ulang data contoh** (hentikan server dulu):
   ```
@@ -133,7 +151,7 @@ Untuk melihat isi database secara langsung, buka `database/cetakkilat.db` dengan
   `http://<alamat-IP-komputer-itu>:3000` dari komputer lain (izinkan Node.js di firewall bila diminta).
 - **Cadangan data:** hentikan server, lalu salin file `database/cetakkilat.db`.
 
-## 7. Jika ada masalah
+## 8. Jika ada masalah
 
 | Pesan | Penyebab dan solusi |
 |-------|---------------------|
