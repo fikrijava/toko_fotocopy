@@ -1,0 +1,16 @@
+{
+  "name": "cetakkilat",
+  "version": "1.0.0",
+  "description": "Sistem informasi pengelolaan pesanan jasa fotokopi berbasis web (HTML, CSS, JavaScript, SQLite)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset-db": "node reset-db.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
