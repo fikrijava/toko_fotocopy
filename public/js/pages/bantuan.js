@@ -6,7 +6,7 @@ import { esc } from '../ui.js';
 const KONTAK = [
   {
     judul: 'Teknisi Aplikasi',
-    untuk: 'Website tidak bisa dibuka, error, data hilang, atau lupa password pemilik.',
+    untuk: 'Website tidak bisa dibuka, error, atau data hilang.',
     nama: '[Nama teknisi]',
     wa: '6281200000000', // format internasional tanpa + dan tanpa 0 di depan
     telp: '0812-0000-0000',
@@ -42,19 +42,11 @@ const MASALAH = [
     ],
   },
   {
-    tanya: 'Tidak bisa masuk atau lupa password',
+    tanya: 'Nama di menu samping bukan nama saya',
     langkah: [
-      'Periksa huruf besar/kecil dan tombol Caps Lock.',
-      'Setelah 5 kali salah, tunggu 1 menit sebelum mencoba lagi.',
-      'Karyawan yang lupa password: minta pemilik memilih <b>Reset password</b> di menu <b>Pengguna</b>.',
-      'Pemilik yang lupa password: hubungi Teknisi Aplikasi.',
-    ],
-  },
-  {
-    tanya: 'Muncul pesan "Sesi berakhir"',
-    langkah: [
-      'Aplikasi otomatis keluar jika tidak dipakai selama 30 menit, demi keamanan.',
-      'Masuk kembali. Pesanan yang sudah disimpan tidak hilang.',
+      'Pilih nama Anda di <b>Masuk sebagai</b> pada menu samping, di atas daftar menu.',
+      'Pesanan yang Anda buat akan tercatat atas nama yang sedang dipilih.',
+      'Jika nama Anda belum ada, minta pemilik menambahkannya di menu <b>Pengguna</b>.',
     ],
   },
   {

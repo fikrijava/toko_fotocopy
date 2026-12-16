@@ -22,7 +22,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   let data = {};
   try { data = await res.json(); } catch { /* bukan JSON */ }
   if (!res.ok) {
-    if (res.status === 401 && path !== '/api/login') onUnauthorized(data.error);
+    if (res.status === 401 && path !== '/api/masuk') onUnauthorized(data.error);
     throw new ApiError(res.status, data.error || `Terjadi kesalahan (${res.status}).`);
   }
   return data;

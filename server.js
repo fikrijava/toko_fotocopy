@@ -4,7 +4,7 @@
 
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { db, hashPassword, transaction, priceMap, orderCode, localStamp, lembarKertas } from './db.js';
@@ -90,8 +90,6 @@ function currentUser(req) {
 const sessionCookie = (token, maxAge = null) =>
   `ck_session=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge === null ? '' : `; Max-Age=${maxAge}`}`;
 
-// percobaan login gagal (dibatasi 5 kali per menit per username)
-const failedLogins = new Map();
 
 // ---------------------------------------------------------------- data pesanan
 function orderRow(o) {
@@ -135,49 +133,28 @@ const routes = [];
 const route = (method, pattern, handler, opts = {}) =>
   routes.push({ method, regex: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>\\d+)')}$`), handler, auth: opts.auth ?? true, role: opts.role });
 
-// ----- login & akun
-route('POST', '/api/login', async ({ body, res }) => {
-  const username = text(body.username, 40).toLowerCase();
-  const password = String(body.password ?? '');
-  if (!username || !password) fail(400, 'Username dan password wajib diisi.');
+// ----- masuk tanpa password
+// Website langsung terbuka tanpa password. Daftar akun aktif dipakai untuk memilih
+// siapa yang sedang bekerja, agar setiap pesanan tetap tercatat atas nama orangnya.
+route('GET', '/api/akun', () => ({
+  users: db.prepare("SELECT id, name, role FROM users WHERE active = 1 ORDER BY role DESC, id").all(),
+}), { auth: false });
 
-  const rec = failedLogins.get(username);
-  if (rec && rec.count >= 5 && Date.now() - rec.at < 60_000) fail(429, 'Terlalu banyak percobaan. Coba lagi dalam 1 menit.');
-
-  const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  let ok = false;
-  if (u && u.active) {
-    const { hash } = hashPassword(password, u.salt);
-    ok = timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(u.password_hash, 'hex'));
-  }
-  if (!ok) {
-    failedLogins.set(username, { count: (rec && Date.now() - rec.at < 60_000 ? rec.count : 0) + 1, at: Date.now() });
-    fail(401, 'Username atau password salah.');
-  }
-  failedLogins.delete(username);
+route('POST', '/api/masuk', ({ req, body, res }) => {
+  const id = Number(body.user_id);
+  let u = Number.isInteger(id) && id > 0 ? db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(id) : null;
+  // tanpa pilihan (atau akun sudah nonaktif): masuk sebagai pemilik pertama yang aktif
+  if (!u) u = db.prepare("SELECT * FROM users WHERE active = 1 ORDER BY role = 'pemilik' DESC, id LIMIT 1").get();
+  if (!u) fail(400, 'Belum ada akun aktif.');
+  const old = parseCookies(req.headers.cookie).ck_session;
+  if (old) db.prepare('DELETE FROM sessions WHERE token = ?').run(old);
   const token = createSession(u.id);
   send(res, 200, { user: { id: u.id, username: u.username, name: u.name, role: u.role } },
     { 'Set-Cookie': sessionCookie(token) });
 }, { auth: false });
 
-route('POST', '/api/logout', ({ user, res }) => {
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(user.token);
-  send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
-});
-
-route('GET', '/api/me', ({ user }) => ({ user: { id: user.id, username: user.username, name: user.name, role: user.role } }));
-
-route('POST', '/api/password', ({ user, body }) => {
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-  const { hash } = hashPassword(String(body.old_password ?? ''), u.salt);
-  if (hash !== u.password_hash) fail(400, 'Password lama salah.');
-  const pw = String(body.new_password ?? '');
-  if (pw.length < 6) fail(400, 'Password baru minimal 6 karakter.');
-  const h = hashPassword(pw);
-  db.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?').run(h.hash, h.salt, user.id);
-  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(user.id, user.token);
-  return { ok: true };
-});
+// akun yang sedang dipakai, atau null jika belum memilih (website lalu masuk otomatis)
+route('GET', '/api/me', ({ user }) => ({ user: user && { id: user.id, username: user.username, name: user.name, role: user.role } }), { auth: false });
 
 // ----- beranda
 route('GET', '/api/dashboard', () => {
@@ -491,24 +468,13 @@ route('POST', '/api/users', ({ body }) => {
   const username = text(body.username, 30).toLowerCase();
   const name = text(body.name, 60);
   const role = oneOf(body.role, ['karyawan', 'pemilik'], 'Peran');
-  const pw = String(body.password ?? '');
   if (!/^[a-z0-9_.]{3,30}$/.test(username)) fail(400, 'Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.');
   if (!name) fail(400, 'Nama wajib diisi.');
-  if (pw.length < 6) fail(400, 'Password minimal 6 karakter.');
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) fail(400, `Username "${username}" sudah dipakai.`);
-  const h = hashPassword(pw);
+  // kolom password tetap diisi nilai acak karena tidak dipakai lagi untuk masuk
+  const h = hashPassword(randomBytes(16).toString('hex'));
   const r = db.prepare('INSERT INTO users (username, name, role, password_hash, salt) VALUES (?, ?, ?, ?, ?)').run(username, name, role, h.hash, h.salt);
   return { id: Number(r.lastInsertRowid) };
-}, { role: 'pemilik' });
-
-route('POST', '/api/users/:id/reset', ({ params, body }) => {
-  const pw = String(body.password ?? '');
-  if (pw.length < 6) fail(400, 'Password minimal 6 karakter.');
-  const h = hashPassword(pw);
-  const r = db.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?').run(h.hash, h.salt, int(params.id));
-  if (!r.changes) fail(404, 'Pengguna tidak ditemukan.');
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(int(params.id));
-  return { ok: true };
 }, { role: 'pemilik' });
 
 route('POST', '/api/users/:id/active', ({ user, params, body }) => {

@@ -1,4 +1,4 @@
-// Titik awal aplikasi: login, menu samping, dan perpindahan halaman (router berbasis #hash).
+// Titik awal aplikasi: masuk langsung tanpa password, menu samping, dan perpindahan halaman (router berbasis #hash).
 
 import { get, post, setUnauthorizedHandler } from './api.js';
 import { esc, toast } from './ui.js';
@@ -10,7 +10,6 @@ import * as kategori from './pages/kategori.js';
 import * as harga from './pages/harga.js';
 import * as laporan from './pages/laporan.js';
 import * as pengguna from './pages/pengguna.js';
-import * as password from './pages/password.js';
 import * as bantuan from './pages/bantuan.js';
 
 // Daftar menu. role: 'pemilik' berarti hanya tampil untuk pemilik.
@@ -24,55 +23,42 @@ const PAGES = [
   { path: 'laporan', label: 'Laporan Penjualan', mod: laporan, role: 'pemilik' },
   { path: 'bantuan', label: 'Bantuan', mod: bantuan },
   { path: 'pengguna', label: 'Pengguna', mod: pengguna, role: 'pemilik' },
-  { path: 'password', label: 'Ganti Password', mod: password },
 ];
 
 const root = document.getElementById('root');
 const state = { user: null };
 
-setUnauthorizedHandler((message) => {
+// Akun yang terakhir dipilih diingat di browser ini (jika penyimpanan browser tersedia).
+const KEY = 'ck_akun';
+const ingat = (id) => { try { localStorage.setItem(KEY, String(id)); } catch { /* abaikan */ } };
+const akunTerakhir = () => { try { return Number(localStorage.getItem(KEY)) || null; } catch { return null; } };
+
+// Masuk tanpa password sebagai akun tertentu (tanpa id: pemilik).
+async function masuk(userId = akunTerakhir()) {
+  const { user } = await post('/api/masuk', { user_id: userId });
+  state.user = user;
+  ingat(user.id);
+  return user;
+}
+
+// Jika sesi habis (30 menit tidak dipakai), masuk lagi otomatis dengan akun yang sama.
+setUnauthorizedHandler(async () => {
   if (!state.user) return;
-  state.user = null;
-  renderLogin(message || 'Sesi berakhir. Silakan masuk kembali.');
+  try { await masuk(state.user.id); renderApp(); }
+  catch (ex) { renderError(ex.message); }
 });
 
-// ---------------------------------------------------------------- login
-function renderLogin(message = '') {
-  document.title = 'Masuk – CetakKilat';
+function renderError(message) {
+  document.title = 'CetakKilat';
   root.innerHTML = `
     <div class="login-wrap">
-      <form class="login-card" novalidate>
-        <h1>Masuk Karyawan</h1>
-        ${message ? `<div class="notice info" role="status">${esc(message)}</div>` : ''}
-        <div class="field"><label for="usr">Username</label><input id="usr" class="input" name="username" autocomplete="username" required></div>
-        <div class="field"><label for="pwd">Password</label><input id="pwd" class="input" type="password" name="password" autocomplete="current-password" required></div>
-        <div class="err" role="alert" hidden></div>
-        <button class="btn primary big block" type="submit">Masuk</button>
-        <div class="login-hint">Akun contoh: <b>pemilik</b> / pemilik123 · <b>kasir1</b> / kasir123 · <b>operator1</b> / operator123.<br>Ganti password setelah masuk.</div>
-      </form>
+      <div class="login-card">
+        <h1>Tidak dapat membuka CetakKilat</h1>
+        <div class="notice warn" role="alert">${esc(message)}</div>
+        <button class="btn primary big block" type="button" id="retry">Coba lagi</button>
+      </div>
     </div>`;
-  const form = root.querySelector('form');
-  const err = form.querySelector('.err');
-  form.username.focus();
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    err.hidden = true;
-    const btn = form.querySelector('button[type=submit]');
-    btn.disabled = true;
-    try {
-      const { user } = await post('/api/login', { username: form.username.value, password: form.password.value });
-      state.user = user;
-      if (!location.hash || location.hash === '#/') location.hash = '#/beranda';
-      renderApp();
-    } catch (ex) {
-      err.textContent = ex.message;
-      err.hidden = false;
-      form.password.classList.add('invalid');
-      form.password.select();
-    } finally {
-      btn.disabled = false;
-    }
-  });
+  root.querySelector('#retry').addEventListener('click', () => location.reload());
 }
 
 // ---------------------------------------------------------------- kerangka aplikasi
@@ -85,21 +71,38 @@ function renderApp() {
   root.innerHTML = `
     <div class="layout">
       <aside class="sidebar">
-        <div class="who"><b>${esc(state.user.name)}</b><span>${esc(state.user.role)}</span></div>
+        <div class="who">
+          <label for="akun">Masuk sebagai</label>
+          <select id="akun" class="input"><option>${esc(state.user.name)}</option></select>
+          <span>${esc(state.user.role)}</span>
+        </div>
         <nav class="nav" aria-label="Menu utama">
           ${pages.map((p) => `<a href="#/${p.path}" data-path="${p.path}">${esc(p.label)}</a>`).join('')}
-          <button type="button" id="logout">Logout</button>
         </nav>
       </aside>
       <main class="main" id="main" tabindex="-1"></main>
     </div>`;
-  root.querySelector('#logout').addEventListener('click', async () => {
-    try { await post('/api/logout'); } catch { /* tetap keluar */ }
-    state.user = null;
-    location.hash = '';
-    renderLogin('Anda sudah keluar.');
-  });
+  isiPilihanAkun();
   route();
+}
+
+// Daftar akun aktif untuk berganti orang atau peran tanpa password.
+async function isiPilihanAkun() {
+  const sel = root.querySelector('#akun');
+  try {
+    const { users } = await get('/api/akun');
+    sel.innerHTML = users.map((u) => `<option value="${u.id}"${u.id === state.user.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('');
+  } catch { return; }
+  sel.addEventListener('change', async () => {
+    try {
+      const user = await masuk(Number(sel.value));
+      // menu khusus pemilik tidak bisa dibuka karyawan: kembali ke Beranda
+      const path = location.hash.replace(/^#\/?/, '').split('?')[0];
+      if (!allowedPages().some((p) => p.path === path)) location.hash = '#/beranda';
+      renderApp();
+      toast(`Sekarang masuk sebagai ${user.name}.`);
+    } catch (ex) { toast(ex.message, 'error'); }
+  });
 }
 
 let renderToken = 0;
@@ -135,11 +138,12 @@ window.addEventListener('hashchange', route);
 // ---------------------------------------------------------------- mulai
 (async function start() {
   try {
-    const { user } = await get('/api/me');
-    state.user = user;
+    state.user = (await get('/api/me')).user;
+    if (!state.user) await masuk();
+    if (!location.hash || location.hash === '#/') location.hash = '#/beranda';
     renderApp();
   } catch (ex) {
-    renderLogin(ex.status === 0 ? ex.message : '');
+    renderError(ex.message);
   }
 })();
 

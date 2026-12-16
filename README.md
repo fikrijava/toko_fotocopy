@@ -31,16 +31,22 @@ node --version
 
    Di Windows juga bisa klik dua kali file **`jalankan.bat`**.
 3. Buka browser ke **http://localhost:3000**
-4. Masuk dengan salah satu akun contoh:
+4. Website langsung terbuka di Beranda **tanpa password**, sebagai pemilik.
+   Untuk berganti orang atau peran, pilih nama di **Masuk sebagai** pada menu samping:
 
-| Peran    | Username    | Password      |
-|----------|-------------|---------------|
-| Pemilik  | `pemilik`   | `pemilik123`  |
-| Karyawan | `kasir1`    | `kasir123`    |
-| Karyawan | `operator1` | `operator123` |
+| Nama            | Peran    |
+|-----------------|----------|
+| Pak Hendra      | Pemilik  |
+| Rina Wulandari  | Karyawan |
+| Dimas Pratama   | Karyawan |
+
+Pesanan tercatat atas nama yang sedang dipilih. Pilihan terakhir diingat oleh browser.
 
 Saat pertama kali dijalankan, file database dibuat otomatis dan diisi data contoh (pesanan 7 hari terakhir,
-daftar harga, dan stok bahan). Ganti password akun setelah masuk melalui menu **Ganti Password**.
+daftar harga, dan stok bahan).
+
+> **Catatan keamanan:** karena tidak ada password, siapa pun yang bisa membuka alamat website ini
+> bisa masuk sebagai pemilik. Jalankan hanya di komputer toko (localhost) atau jaringan toko sendiri.
 
 Untuk menghentikan server, tekan `Ctrl + C` di jendela Command Prompt.
 
@@ -57,7 +63,6 @@ Untuk menghentikan server, tekan `Ctrl + C` di jendela Command Prompt.
 | Laporan Penjualan | –                 | ✓       |
 | Bantuan           | ✓                 | ✓       |
 | Pengguna          | –                 | ✓       |
-| Ganti Password    | ✓                 | ✓       |
 
 Alur pesanan: **Diterima → Dicetak → Siap diambil → Selesai**. Pesanan yang belum lunas harus dibayar
 (Tunai/QRIS) sebelum ditandai selesai. Pesanan berstatus Diterima dapat dibatalkan, dan bahannya kembali ke stok.
@@ -91,7 +96,7 @@ cetakkilat/
     ├── index.html
     ├── css/style.css
     └── js/
-        ├── app.js         Login, menu, dan perpindahan halaman
+        ├── app.js         Masuk tanpa password, menu, dan perpindahan halaman
         ├── api.js         Pemanggil API
         ├── ui.js          Modal, toast, format rupiah dan tanggal
         ├── pricing.js     Rumus harga (dipakai juga oleh server)
@@ -102,8 +107,8 @@ cetakkilat/
 
 | Tabel             | Isi |
 |-------------------|-----|
-| `users`           | Akun karyawan dan pemilik (password disimpan sebagai hash scrypt) |
-| `sessions`        | Sesi login; berakhir setelah 30 menit tidak aktif |
+| `users`           | Akun karyawan dan pemilik (kolom password tidak dipakai lagi) |
+| `sessions`        | Sesi akun yang sedang dipilih; diperbarui otomatis |
 | `categories`      | Kategori layanan |
 | `services`        | Daftar harga; layanan berkode dipakai rumus hitung otomatis |
 | `orders`          | Pesanan |
