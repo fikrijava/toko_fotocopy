@@ -31,7 +31,7 @@ node --version
 
    Di Windows juga bisa klik dua kali file **`jalankan.bat`**.
 3. Buka browser ke **http://localhost:3000**
-4. Website langsung terbuka di Beranda **tanpa password**, sebagai pemilik.
+4. Halaman masuk akan tampil. Tekan **Masuk ke CetakKilat** untuk membuka Beranda tanpa username atau password; secara default masuk sebagai pemilik.
    Untuk berganti orang atau peran, pilih nama di **Masuk sebagai** pada menu samping:
 
 | Nama            | Peran    |

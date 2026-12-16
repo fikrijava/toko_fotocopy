@@ -61,6 +61,35 @@ function renderError(message) {
   root.querySelector('#retry').addEventListener('click', () => location.reload());
 }
 
+function renderLogin() {
+  document.title = 'Masuk – CetakKilat';
+  root.innerHTML = `
+    <div class="login-wrap">
+      <section class="login-card" aria-labelledby="login-title">
+        <h1 id="login-title">Selamat datang di CetakKilat</h1>
+        <p class="muted">Panel kerja karyawan dan pemilik untuk mengelola layanan fotokopi dan print.</p>
+        ${state.user ? `<div class="notice info">Sesi aktif sebagai <b>${esc(state.user.name)}</b>.</div>` : ''}
+        <button class="btn primary big block" type="button" id="login-button">
+          ${state.user ? 'Lanjutkan ke CetakKilat' : 'Masuk ke CetakKilat'}
+        </button>
+        <p class="login-hint">Tidak perlu memasukkan username atau password.</p>
+        <div id="login-error" role="alert"></div>
+      </section>
+    </div>`;
+  root.querySelector('#login-button').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      if (!state.user) await masuk();
+      if (!location.hash || location.hash === '#/') location.hash = '#/beranda';
+      renderApp();
+    } catch (ex) {
+      root.querySelector('#login-error').innerHTML = `<div class="notice warn">${esc(ex.message)}</div>`;
+      button.disabled = false;
+    }
+  });
+}
+
 // ---------------------------------------------------------------- kerangka aplikasi
 function allowedPages() {
   return PAGES.filter((p) => !p.role || p.role === state.user.role);
@@ -139,9 +168,7 @@ window.addEventListener('hashchange', route);
 (async function start() {
   try {
     state.user = (await get('/api/me')).user;
-    if (!state.user) await masuk();
-    if (!location.hash || location.hash === '#/') location.hash = '#/beranda';
-    renderApp();
+    renderLogin();
   } catch (ex) {
     renderError(ex.message);
   }
